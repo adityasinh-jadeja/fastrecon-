@@ -312,6 +312,7 @@
             background: rgba(255,92,92,0.04); border: 1px solid rgba(255,92,92,0.15); border-radius: 8px; margin-top: 18px; flex-wrap: wrap;
         }
         .danger-zone span { font-size: 12px; color: var(--text-dim); }
+        .danger-zone .danger-sep { flex: 1 1 auto; min-width: 8px; }
         .danger-zone input[type="number"] {
             width: 58px; background: var(--void); border: 1px solid var(--line); border-radius: 6px;
             padding: 6px 8px; color: var(--text); font-size: 12.5px; text-align: center; font-family: var(--mono);
@@ -377,8 +378,8 @@
             <div class="header-status"><span class="status-dot"></span>SESSION ACTIVE</div>
         </div>
 
-        <!-- Telemetry Strip -->
-        <div class="telemetry-strip">
+        <!-- Telemetry Strip (hidden until the first scan exists) -->
+        <div class="telemetry-strip" id="telemetryStrip" style="display:none;">
             <div class="tele-cell"><div class="tele-value" id="statTotalScans">—</div><div class="tele-label">Scans Run</div></div>
             <div class="tele-sep"></div>
             <div class="tele-cell"><div class="tele-value" id="statUniqueTargets">—</div><div class="tele-label">Targets Tracked</div></div>
@@ -563,6 +564,8 @@
                                 <input type="number" id="purgeDays" value="30" min="1">
                                 <span>days</span>
                                 <button class="btn btn-danger btn-sm" onclick="purgeScans()">Purge</button>
+                                <span class="danger-sep"></span>
+                                <button class="btn btn-danger btn-sm" onclick="clearAllHistory()" title="Wipe everything — scans, alerts, subdomains and saved targets">Clear all history</button>
                             </div>
                         </div>
                     </div>
@@ -642,10 +645,13 @@
             try {
                 const res = await fetch('/api/stats');
                 const s = await res.json();
-                document.getElementById('statTotalScans').textContent = s.total_scans ?? 0;
+                const totalScans = s.total_scans ?? 0;
+                document.getElementById('statTotalScans').textContent = totalScans;
                 document.getElementById('statUniqueTargets').textContent = s.unique_targets ?? 0;
                 document.getElementById('statTotalSubdomains').textContent = s.total_subdomains ?? 0;
                 document.getElementById('statCriticalAlerts').textContent = s.critical_alerts ?? 0;
+                // Fresh-install / empty state: keep the strip hidden until there's real data.
+                document.getElementById('telemetryStrip').style.display = totalScans > 0 ? '' : 'none';
             } catch (e) { console.error('Failed to load global stats:', e); }
         }
 
@@ -901,6 +907,21 @@
             await fetch(`/api/scans/${scanId}`, { method: 'DELETE' });
             loadHistory();
             loadGlobalStats();
+        }
+
+        async function clearAllHistory() {
+            if (!confirm('Clear ALL history?\n\nThis wipes every scan, alert, indexed subdomain and saved target on this instance. It cannot be undone.')) return;
+            try {
+                const res = await fetch('/api/history', { method: 'DELETE' });
+                const data = await res.json();
+                const r = data.removed || {};
+                alert(`Cleared: ${r.scans || 0} scans, ${r.alerts || 0} alerts, ${r.subdomains || 0} subdomains, ${r.targets || 0} targets.`);
+                loadHistory();
+                loadGlobalStats();
+            } catch (e) {
+                console.error('Failed to clear history:', e);
+                alert('Failed to clear history — see console.');
+            }
         }
 
         async function purgeScans() {

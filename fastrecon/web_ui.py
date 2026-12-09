@@ -323,6 +323,14 @@ def get_stats():
     return jsonify(stats)
 
 
+@app.route("/api/history", methods=["DELETE"])
+@require_api_key
+def clear_history():
+    """Wipe all stored data (scans, alerts, subdomains, saved targets)."""
+    removed = db.clear_all()
+    return jsonify({"status": "ok", "removed": removed})
+
+
 # ──────────────────────────────────────────────
 #  Target Management API
 # ──────────────────────────────────────────────

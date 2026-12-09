@@ -422,3 +422,22 @@ class ScanDatabase:
             return stats
         finally:
             conn.close()
+
+    def clear_all(self):
+        """Wipe all stored data: alerts, scans, subdomains and saved targets.
+
+        Returns a dict of how many rows were removed from each table.
+        Irreversible — intended for a clean reset of the instance.
+        """
+        conn = self._connect()
+        try:
+            removed = {}
+            # Order respects FK (alerts reference scans); all are emptied anyway.
+            for table in ("alerts", "scans", "subdomains", "targets"):
+                row = conn.execute(f"SELECT COUNT(*) as cnt FROM {table}").fetchone()
+                removed[table] = row["cnt"] if row else 0
+                conn.execute(f"DELETE FROM {table}")
+            conn.commit()
+            return removed
+        finally:
+            conn.close()
