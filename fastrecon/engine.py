@@ -16,6 +16,7 @@ from fastrecon.bypass import run_bypass_scan
 from fastrecon.cloud_hunter import hunt_cloud_storage
 from fastrecon.confidence import annotate_confidence, confidence_breakdown
 from fastrecon.config import DEFAULT_CONCURRENCY, SCAN_MODES
+from fastrecon.correlation import correlate_and_prioritize
 from fastrecon.crawler import crawl
 from fastrecon.db import ScanDatabase
 from fastrecon.discovery import run_discovery
@@ -377,6 +378,22 @@ class ReconEngine:
             # probable / needs-review) so results can be triaged by trust,
             # not just severity. Mutates the shared alert dicts in place.
             annotate_confidence(self.alerts)
+
+            # Correlate across engines: collapse duplicate findings, record how
+            # many sources corroborate each, and rank by a single priority so
+            # the report reads top-down. Severity dominates; confidence and
+            # corroboration break ties within a severity band.
+            pre_count = len(self.alerts)
+            # Remember which alert objects are vulnerabilities, so after dedup
+            # we can keep the report's vulnerability section consistent with the
+            # (now de-duplicated) alert list instead of showing stale copies.
+            vuln_ids = {id(v) for v in self.vulnerabilities}
+            self.alerts = correlate_and_prioritize(self.alerts)
+            self.vulnerabilities = [a for a in self.alerts if id(a) in vuln_ids]
+            merged = pre_count - len(self.alerts)
+            if merged > 0:
+                print(f"\n  Correlation: merged {merged} duplicate finding(s)")
+
             breakdown = confidence_breakdown(self.alerts)
             print(
                 f"\n  Confidence: {breakdown['confirmed']} confirmed, "
