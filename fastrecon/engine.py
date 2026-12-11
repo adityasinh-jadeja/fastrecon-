@@ -24,6 +24,7 @@ from fastrecon.endpoint_discovery import extract_forms, run_endpoint_discovery
 from fastrecon.exposures import run_exposures_scan
 from fastrecon.fingerprint import run_fingerprinting
 from fastrecon.header_analyzer import run_header_analysis
+from fastrecon.nuclei_scanner import run_nuclei_scan
 from fastrecon.port_scanner import run_port_scan
 from fastrecon.prober import fetch_robots_txt, fetch_sitemap, fetch_well_known, probe_host
 from fastrecon.reporter import (
@@ -67,6 +68,7 @@ class ReconEngine:
         skip_vulns=False,
         skip_endpoints=False,
         skip_subdomains=False,
+        skip_nuclei=False,
         wordlist=None,
         mode="normal",
         report_format="json",
@@ -83,6 +85,7 @@ class ReconEngine:
         self.skip_vulns = skip_vulns
         self.skip_endpoints = skip_endpoints
         self.skip_subdomains = skip_subdomains
+        self.skip_nuclei = skip_nuclei
         self.wordlist = wordlist
         self.mode = mode
         self.report_format = report_format
@@ -320,6 +323,25 @@ class ReconEngine:
                         )
                         if exposure_findings:
                             self.vulnerabilities.extend(exposure_findings)
+
+                        # Nuclei template engine: community CVE/misconfig/exposure
+                        # templates against every in-scope live host. No-ops with a
+                        # hint when the nuclei binary isn't installed.
+                        if not self.skip_nuclei:
+                            nuclei_targets = [
+                                h.get("url") for h in self.live_hosts if h.get("url")
+                            ]
+                            if self.primary_url and self.primary_url not in nuclei_targets:
+                                nuclei_targets.append(self.primary_url)
+                            nuclei_targets = [
+                                u for u in nuclei_targets if self.scope.in_scope(u)
+                            ]
+                            if nuclei_targets:
+                                nuclei_findings = await run_nuclei_scan(
+                                    nuclei_targets, mode=self.mode,
+                                )
+                                if nuclei_findings:
+                                    self.vulnerabilities.extend(nuclei_findings)
 
                     self.alerts.extend(self.vulnerabilities)
                     for vuln in self.vulnerabilities:

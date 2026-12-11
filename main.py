@@ -109,6 +109,13 @@ def parse_args():
              "Much faster when you already know the exact host.",
     )
     parser.add_argument(
+        "--skip-nuclei",
+        action="store_true",
+        help="Skip the nuclei template engine (CVE/misconfig templates). "
+             "Nuclei runs automatically in normal/aggressive mode when the "
+             "nuclei binary is installed.",
+    )
+    parser.add_argument(
         "--wordlist",
         default=None,
         help="Path to custom bucket suffix wordlist (one suffix per line)",
@@ -248,6 +255,7 @@ def main():
         skip_vulns=args.skip_vulns,
         skip_endpoints=args.skip_endpoints,
         skip_subdomains=args.skip_subdomains,
+        skip_nuclei=args.skip_nuclei,
         wordlist=wordlist,
         mode=args.mode,
         report_format=args.report,
