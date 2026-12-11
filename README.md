@@ -4,7 +4,7 @@
 
 **An automated security reconnaissance & vulnerability scanning framework for bug bounty hunters, penetration testers, and security researchers.**
 
-Enter a domain → FastRecon discovers subdomains (8 sources including Subfinder & Amass), scans ports, finds hidden endpoints, tests for vulnerabilities (XSS, SQLi, CORS, etc.), analyzes security headers, hunts misconfigured cloud buckets (S3, GCP, Azure, Firebase), detects subdomain takeovers via CNAME + fingerprint matching, tracks new subdomains across scans with a SQLite diff engine, and generates professional reports (JSON, HTML, CSV) — all in one command.
+Enter a domain → FastRecon discovers subdomains (up to 11 sources: 6 keyless APIs, 3 optional key-based APIs, plus Subfinder & Amass), scans ports, finds hidden endpoints, tests for vulnerabilities (XSS, SQLi, CORS, etc.), analyzes security headers, hunts misconfigured cloud buckets (S3, GCP, Azure, Firebase), detects subdomain takeovers via CNAME + fingerprint matching, tracks new subdomains across scans with a SQLite diff engine, and generates professional reports (JSON, HTML, CSV) — all in one command.
 
 ---
 
@@ -12,7 +12,7 @@ Enter a domain → FastRecon discovers subdomains (8 sources including Subfinder
 
 | Capability | Details |
 |---|---|
-| **Subdomain Enumeration** | 8 parallel sources: crt.sh, HackerTarget, AlienVault, URLScan, RapidDNS, WebArchive + optional Subfinder & Amass CLI tools |
+| **Subdomain Enumeration** | Up to 11 parallel sources: crt.sh, HackerTarget, AlienVault, URLScan, RapidDNS, WebArchive (keyless) + optional VirusTotal, SecurityTrails, Shodan (API key) + Subfinder & Amass CLI tools, with retry/backoff on transient failures |
 | **State Tracking** | SQLite-backed diff engine surfaces only NEW subdomains per scan cycle |
 | **HTTP Probing** | HTTPS-first probing with status codes, page titles, server headers, and tech stack detection |
 | **Cloud Asset Scanning** | Permutation-based checks against AWS S3, GCP Storage, Azure Blob, Firebase RTDB & Firebase Storage |
@@ -36,7 +36,7 @@ Enter a domain → FastRecon discovers subdomains (8 sources including Subfinder
 graph TB
     A["🎯 Target Input"] --> B["ReconEngine v3.1"]
     B --> P1["Phase 1: DNS Recon"]
-    B --> P2["Phase 2: Subdomain Discovery<br/>(8 sources + Subfinder/Amass)"]
+    B --> P2["Phase 2: Subdomain Discovery<br/>(up to 11 sources + Subfinder/Amass)"]
     B --> P3["Phase 3: Port Scanning"]
     B --> P4["Phase 4: Host Probing<br/>+ CNAME Takeover"]
     B --> P5["Phase 5: Tech Fingerprint"]
@@ -92,6 +92,22 @@ go install github.com/owasp-amass/amass/v4/...@master
 ```
 
 > **Note:** If Subfinder/Amass aren't installed, FastRecon gracefully skips them with a message — no crashes, no configuration needed.
+
+### Optional: API Keys for Extra Subdomain Sources
+
+FastRecon runs 6 keyless sources out of the box. Set any of these environment
+variables to also query the matching provider (each is skipped gracefully when
+its key is unset — no crashes, no configuration needed):
+
+```bash
+export VIRUSTOTAL_API_KEY=...       # VirusTotal v3 subdomains relationship
+export SECURITYTRAILS_API_KEY=...   # SecurityTrails domain subdomains
+export SHODAN_API_KEY=...           # Shodan DNS domain info
+```
+
+> Keys are read from the environment only — they are never written to disk,
+> logged, or included in reports. All HTTP sources retry transient failures
+> (HTTP 429/5xx/timeouts) with `Retry-After`-aware, jittered backoff.
 
 ---
 
@@ -244,7 +260,7 @@ fastrecon/
 │   ├── engine.py                # 10-phase pipeline orchestrator
 │   ├── db.py                    # SQLite state tracking & diff engine
 │   ├── dns_recon.py             # DNS enumeration & zone transfer
-│   ├── discovery.py             # Subdomain discovery (8 sources + Subfinder/Amass)
+│   ├── discovery.py             # Subdomain discovery (up to 11 sources + Subfinder/Amass)
 │   ├── port_scanner.py          # Async TCP port scanner
 │   ├── prober.py                # Live host probing
 │   ├── fingerprint.py           # Technology & WAF detection
